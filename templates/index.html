@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BigQuery Release Notes Dashboard & Tweet Studio</title>
+    <meta name="description" content="Track live Google Cloud BigQuery release notes, filter updates, and automatically draft & share optimized tweets.">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Local CSS link -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar Feed Section -->
+        <aside class="feed-sidebar">
+            <header class="feed-header">
+                <div class="logo-area">
+                    <svg class="bq-logo" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2005/Atom">
+                        <!-- BigQuery inspired SVG Icon -->
+                        <path d="M12 2L2 7l10 5 10-5-10-5z" fill="url(#grad1)"/>
+                        <path d="M2 17l10 5 10-5M2 12l10 5 10-5" stroke="url(#grad2)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        <defs>
+                            <linearGradient id="grad1" x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop offset="0%" style="stop-color:#38bdf8;stop-opacity:1" />
+                                <stop offset="100%" style="stop-color:#818cf8;stop-opacity:1" />
+                            </linearGradient>
+                            <linearGradient id="grad2" x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop offset="0%" style="stop-color:#818cf8;stop-opacity:1" />
+                                <stop offset="100%" style="stop-color:#c084fc;stop-opacity:1" />
+                            </linearGradient>
+                        </defs>
+                    </svg>
+                    <div>
+                        <h1>BigQuery Releases</h1>
+                        <div class="feed-status">
+                            <span class="pulse-dot"></span>
+                            <span id="status-text">Connecting to GCP...</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <button id="btn-refresh" class="btn-icon" title="Refresh Release Notes" aria-label="Refresh Feed">
+                    <svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+                    </svg>
+                </button>
+            </header>
+
+            <!-- Search & Filters -->
+            <div class="filter-section">
+                <div class="search-box">
+                    <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <input type="text" id="search-input" placeholder="Search updates..." autocomplete="off">
+                </div>
+                
+                <div class="filter-pills" role="radiogroup" aria-label="Filter release categories">
+                    <button class="filter-pill active" data-type="all" role="radio" aria-checked="true">All</button>
+                    <button class="filter-pill" data-type="feature" role="radio" aria-checked="false">Features</button>
+                    <button class="filter-pill" data-type="changed" role="radio" aria-checked="false">Changes</button>
+                    <button class="filter-pill" data-type="deprecated" role="radio" aria-checked="false">Deprecated</button>
+                    <button class="filter-pill" data-type="resolved" role="radio" aria-checked="false">Resolved</button>
+                </div>
+            </div>
+
+            <!-- Scrollable List of Cards -->
+            <div id="release-feed-list" class="release-feed-list">
+                <!-- Shimmer Loading State -->
+                <div class="shimmer-card"></div>
+                <div class="shimmer-card"></div>
+                <div class="shimmer-card"></div>
+            </div>
+        </aside>
+
+        <!-- Main Studio Section -->
+        <main class="studio-main">
+            <!-- Empty State -->
+            <div id="empty-state" class="empty-state">
+                <div class="empty-state-visual">
+                    <svg viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="100" cy="100" r="80" fill="url(#empty-bg-grad)" opacity="0.1" />
+                        <path d="M70 70h60v60H70V70z" stroke="url(#empty-stroke-grad)" stroke-width="2" stroke-dasharray="4 4" />
+                        <path d="M90 90h40v40H90V90z" stroke="url(#empty-stroke-grad)" stroke-width="1.5" />
+                        <circle cx="100" cy="100" r="10" fill="#38bdf8" />
+                        <path d="M100 60v30M100 110v30M60 100h30M110 100h30" stroke="#818cf8" stroke-width="1.5" stroke-linecap="round" />
+                        <defs>
+                            <linearGradient id="empty-bg-grad" x1="0" y1="0" x2="200" y2="200">
+                                <stop offset="0%" stop-color="#38bdf8"/>
+                                <stop offset="100%" stop-color="#c084fc"/>
+                            </linearGradient>
+                            <linearGradient id="empty-stroke-grad" x1="0" y1="0" x2="200" y2="200">
+                                <stop offset="0%" stop-color="#818cf8"/>
+                                <stop offset="100%" stop-color="#38bdf8"/>
+                            </linearGradient>
+                        </defs>
+                    </svg>
+                </div>
+                <h2>No Update Selected</h2>
+                <p>Choose any specific release note card from the feed to view its full details and customize a tweet layout in the Tweet Studio.</p>
+            </div>
+
+            <!-- Workspace: Selected Card + Tweet Studio -->
+            <div id="studio-workspace" class="studio-workspace hidden">
+                <!-- Release Details Panel -->
+                <section class="workspace-panel details-panel">
+                    <div class="panel-header">
+                        <span id="detail-date" class="detail-date">June 15, 2026</span>
+                        <span id="detail-tag" class="type-tag tag-feature">Feature</span>
+                    </div>
+                    
+                    <div class="panel-body">
+                        <div id="detail-description" class="detail-description">
+                            <!-- Injected HTML content -->
+                        </div>
+                    </div>
+                    
+                    <div class="panel-footer">
+                        <a id="detail-link" href="#" target="_blank" rel="noopener noreferrer" class="btn-secondary">
+                            View Official Docs
+                            <svg class="external-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3"/>
+                            </svg>
+                        </a>
+                    </div>
+                </section>
+
+                <!-- Tweet Composer Panel -->
+                <section class="workspace-panel tweet-panel">
+                    <div class="studio-header">
+                        <h2>Tweet Studio</h2>
+                        <span class="studio-subtitle">Optimize &amp; schedule updates</span>
+                    </div>
+
+                    <div class="studio-body">
+                        <!-- Tone/Preset Selection -->
+                        <div class="tone-selector-group">
+                            <span class="label">Style Presets</span>
+                            <div class="tone-buttons">
+                                <button id="tone-tech" class="btn-tone active" data-tone="tech">
+                                    <span class="icon">🔧</span> Technical
+                                </button>
+                                <button id="tone-excited" class="btn-tone" data-tone="excited">
+                                    <span class="icon">🚀</span> Excited
+                                </button>
+                                <button id="tone-minimal" class="btn-tone" data-tone="minimal">
+                                    <span class="icon">📝</span> Minimal
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Tweet Input and Counter -->
+                        <div class="composer-container">
+                            <textarea id="tweet-textarea" rows="5" placeholder="Compose your tweet..." aria-label="Tweet Composer"></textarea>
+                            
+                            <div class="composer-meta">
+                                <span class="character-numerical" id="char-numerical">0 / 280</span>
+                                <div class="char-progress-wrapper">
+                                    <svg class="progress-ring" width="28" height="28">
+                                        <circle class="progress-ring-bg" stroke="#1e293b" stroke-width="3" fill="transparent" r="11" cx="14" cy="14"/>
+                                        <circle class="progress-ring-circle" id="char-progress-bar" stroke="#38bdf8" stroke-width="3" fill="transparent" r="11" cx="14" cy="14"/>
+                                    </svg>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Mock Tweet Card -->
+                        <div class="mock-tweet-card">
+                            <header class="mock-tweet-header">
+                                <img src="{{ url_for('static', filename='img/avatar.png') }}" alt="GCP Logo" class="mock-avatar" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><circle cx=%2250%22 cy=%2250%22 r=%2245%22 fill=%22%23171e30%22 stroke=%22%2338bdf8%22 stroke-width=%225%22/><path d=%22M50 20 L25 70 L75 70 Z%22 fill=%22url(%23g)%22/><defs><linearGradient id=%22g%22><stop stop-color=%22%2338bdf8%22/><stop offset=%221%22 stop-color=%22%23818cf8%22/></linearGradient></defs></svg>'">
+                                <div class="mock-user-meta">
+                                    <div class="mock-user-name">
+                                        <span>BigQuery Release Alerts</span>
+                                        <svg class="mock-verified-icon" viewBox="0 0 24 24" fill="#1d9bf0">
+                                            <path d="M22.5 12.5c0-1.58-.875-2.95-2.148-3.6.154-.435.238-.905.238-1.4 0-2.21-1.71-3.99-3.818-3.99-.48 0-.941.1-1.358.275C14.77 2.515 13.512 1.5 12 1.5s-2.77 1.015-3.412 2.285c-.417-.175-.878-.275-1.358-.275-2.108 0-3.818 1.78-3.818 3.99 0 .495.084.965.238 1.4-1.273.65-2.148 2.02-2.148 3.6 0 1.58.875 2.95 2.148 3.6-.154.435-.238.905-.238 1.4 0 2.21 1.71 3.99 3.818 3.99.48 0 .941-.1 1.358-.275C9.23 21.485 10.488 22.5 12 22.5s2.77-1.015 3.412-2.285c.417.175.878.275 1.358.275 2.108 0 3.818-1.78 3.818-3.99 0-.495-.084-.965-.238-1.4 1.273-.65 2.148-2.02 2.148-3.6zm-12.72 3.815l-3.328-3.328 1.11-1.11 2.218 2.218 5.642-5.642 1.11 1.11-6.752 6.752z"/>
+                                        </svg>
+                                    </div>
+                                    <span class="mock-user-handle">@BigQueryFeed · Just now</span>
+                                </div>
+                            </header>
+                            
+                            <div class="mock-tweet-body" id="mock-tweet-text">
+                                <!-- Mirrors textarea -->
+                            </div>
+
+                            <footer class="mock-tweet-footer">
+                                <div class="mock-action">
+                                    <svg viewBox="0 0 24 24"><path d="M1.75 1.75h20.5c.966 0 1.75.784 1.75 1.75v12.5c0 .966-.784 1.75-1.75 1.75h-4.322l-4.57 4.57c-.78.78-2.048.78-2.828 0l-4.57-4.57H1.75C.784 16.5 0 15.716 0 14.75V3.5c0-.966.784-1.75 1.75-1.75z" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+                                    <span>2</span>
+                                </div>
+                                <div class="mock-action color-retweet">
+                                    <svg viewBox="0 0 24 24"><path d="M4.5 3.75h11.25a3.25 3.25 0 0 1 3.25 3.25v2.5M19.5 20.25H8.25A3.25 3.25 0 0 1 5 17v-2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7.5 6L4.5 3L7.5 0M16.5 18l3 3l-3 3" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+                                    <span>12</span>
+                                </div>
+                                <div class="mock-action color-like">
+                                    <svg viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" fill="currentColor"/></svg>
+                                    <span>48</span>
+                                </div>
+                                <div class="mock-action">
+                                    <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z" fill="currentColor"/></svg>
+                                    <span>2.4k</span>
+                                </div>
+                            </footer>
+                        </div>
+                    </div>
+
+                    <div class="studio-footer">
+                        <button id="btn-tweet" class="btn-primary" aria-label="Share this update on X">
+                            <svg class="x-logo-icon" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+                            </svg>
+                            Post to X (Twitter)
+                        </button>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <!-- Script inclusion -->
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
